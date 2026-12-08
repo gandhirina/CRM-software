@@ -26,11 +26,12 @@ export function generateWhatsAppBillMessage({
   if (!doc) return "";
 
   const isInvoice = type === "invoice";
+  const isChallan = type === "challan";
   const resolvedPayment = isInvoice
     ? paymentInfo || { status: doc.status || "Unpaid", paid: 0, balance: Number(doc.grandTotal) || 0 }
     : null;
 
-  if (mode !== "bill") {
+  if (mode !== "bill" && !isChallan) {
     const tone = mode === "urgent" ? "urgent" : "friendly";
     return generateFollowUpMessage(doc, type, customer, settings, resolvedPayment, tone);
   }
@@ -38,7 +39,7 @@ export function generateWhatsAppBillMessage({
   const companyName = settings.companyName || "SETURAKSH SUSTAINABLE EngiSafe Private Limited";
   const clientCompany = customer?.company || doc.customerCompany || doc.customerName || "Valued Client";
   const contactName = customer?.name || doc.customerName || "";
-  const docTitle = isInvoice ? "TAX INVOICE (TALLY)" : "QUOTATION";
+  const docTitle = isInvoice ? "TAX INVOICE (TALLY)" : isChallan ? "DELIVERY CHALLAN" : "QUOTATION";
   const items = doc.items || [];
 
   const itemLines = items.map((it, idx) => {
@@ -58,7 +59,14 @@ export function generateWhatsAppBillMessage({
         `*Balance Due: ${formatINR(resolvedPayment?.balance ?? doc.grandTotal)}*`,
         `Due Date: ${formatDate(doc.dueDate)}`,
       ]
-    : [`Valid Until: ${formatDate(doc.validUntil)}`, `Status: ${doc.status || "Sent"}`];
+    : isChallan
+      ? [
+          `Dispatch Date: ${formatDate(doc.dispatchDate || doc.date)}`,
+          doc.dispatchMode ? `Dispatch Mode: ${doc.dispatchMode}` : null,
+          doc.vehicleNo ? `Vehicle / LR No: ${doc.vehicleNo}` : null,
+          `Status: ${doc.status || "Dispatched"}`,
+        ].filter(Boolean)
+      : [`Valid Until: ${formatDate(doc.validUntil)}`, `Status: ${doc.status || "Sent"}`];
 
   const paymentMethodLines = [];
   if (settings.upiId) paymentMethodLines.push(`UPI ID: ${settings.upiId}`);
@@ -84,8 +92,8 @@ export function generateWhatsAppBillMessage({
     `*Grand Total: ${formatINR(doc.grandTotal)}*`,
     ...paymentLines,
     "",
-    ...(paymentMethodLines.length ? ["*Payment Details:*", ...paymentMethodLines, ""] : []),
-    "Please find the attached Tally Tax Invoice PDF for your records.",
+    ...(paymentMethodLines.length && !isChallan ? ["*Payment Details:*", ...paymentMethodLines, ""] : []),
+    `Please find the attached ${isChallan ? "Tally Delivery Challan" : "Tally Tax Invoice"} PDF for your records.`,
     `— ${companyName}`,
   ]
     .filter((line) => line !== null)

@@ -37,8 +37,14 @@ export default function DocumentModal({
   onClose,
 }) {
   const isInvoice = type === "invoice";
+  const isChallan = type === "challan";
+  const docLabel = isInvoice ? "Invoice" : isChallan ? "Delivery Challan" : "Quotation";
   const isEditing = Boolean(initialDoc?.id);
-  const prefix = isInvoice ? settings.invoicePrefix || "INV" : settings.quotationPrefix || "QT";
+  const prefix = isInvoice
+    ? settings.invoicePrefix || "INV"
+    : isChallan
+      ? settings.challanPrefix || "DC"
+      : settings.quotationPrefix || "QT";
 
   const [number, setNumber] = useState(
     initialDoc?.number || generateDocNumber(prefix, existingDocs)
@@ -50,8 +56,13 @@ export default function DocumentModal({
   const [secondDate, setSecondDate] = useState(
     isInvoice
       ? initialDoc?.dueDate || todayISO(15)
-      : initialDoc?.validUntil || todayISO(15)
+      : isChallan
+        ? initialDoc?.dispatchDate || todayISO(0)
+        : initialDoc?.validUntil || todayISO(15)
   );
+  const [challanType, setChallanType] = useState(initialDoc?.challanType || "Supply of Goods");
+  const [dispatchMode, setDispatchMode] = useState(initialDoc?.dispatchMode || "Road Transport");
+  const [vehicleNo, setVehicleNo] = useState(initialDoc?.vehicleNo || "");
   const [taxMode, setTaxMode] = useState(() => {
     if (initialDoc?.taxMode) return initialDoc.taxMode;
     const cust = customers.find((c) => String(c.id) === String(initialDoc?.customerId || customers[0]?.id));
@@ -61,7 +72,7 @@ export default function DocumentModal({
     return "intra";
   });
   const [status, setStatus] = useState(
-    initialDoc?.status || (isInvoice ? "Unpaid" : "Draft")
+    initialDoc?.status || (isInvoice ? "Unpaid" : isChallan ? "Dispatched" : "Draft")
   );
   const [discountPercent, setDiscountPercent] = useState(initialDoc?.discountPercent ?? 0);
   const [notes, setNotes] = useState(initialDoc?.notes || "");
@@ -143,7 +154,16 @@ export default function DocumentModal({
       customerName: customer.name,
       customerCompany: customer.company || customer.name,
       date,
-      ...(isInvoice ? { dueDate: secondDate } : { validUntil: secondDate }),
+      ...(isInvoice
+        ? { dueDate: secondDate }
+        : isChallan
+          ? {
+              dispatchDate: secondDate,
+              challanType,
+              dispatchMode,
+              vehicleNo: vehicleNo.trim(),
+            }
+          : { validUntil: secondDate }),
       taxMode,
       discountPercent: Number(discountPercent) || 0,
       status,
@@ -159,7 +179,7 @@ export default function DocumentModal({
         <div className="modal-header">
           <div>
             <h3 className="modal-title">
-              {isEditing ? `Edit ${isInvoice ? "Invoice" : "Quotation"}` : `Create New ${isInvoice ? "Invoice" : "Quotation"}`}
+              {isEditing ? `Edit ${docLabel}` : `Create New ${docLabel}`}
             </h3>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
@@ -187,7 +207,7 @@ export default function DocumentModal({
 
             <div className="form-grid-3">
               <div className="field">
-                <label>{isInvoice ? "Invoice Number" : "Quotation Number"}</label>
+                <label>{`${docLabel} Number`}</label>
                 <input
                   className="input mono"
                   value={number}
@@ -223,6 +243,14 @@ export default function DocumentModal({
                       <option value="Paid">Paid</option>
                       <option value="Overdue">Overdue</option>
                     </>
+                  ) : isChallan ? (
+                    <>
+                      <option value="Draft">Draft</option>
+                      <option value="Dispatched">Dispatched</option>
+                      <option value="Delivered">Delivered</option>
+                      <option value="Converted">Converted</option>
+                      <option value="Cancelled">Cancelled</option>
+                    </>
                   ) : (
                     <>
                       <option value="Draft">Draft</option>
@@ -247,7 +275,7 @@ export default function DocumentModal({
               </div>
 
               <div className="field">
-                <label>{isInvoice ? "Due Date" : "Valid Until"}</label>
+                <label>{isInvoice ? "Due Date" : isChallan ? "Dispatch Date" : "Valid Until"}</label>
                 <input
                   type="date"
                   className="input"
@@ -265,6 +293,46 @@ export default function DocumentModal({
                 </select>
               </div>
             </div>
+
+            {isChallan && (
+              <div className="form-grid-3" style={{ marginTop: "12px" }}>
+                <div className="field">
+                  <label>Challan Reason / Purpose</label>
+                  <select
+                    className="select"
+                    value={challanType}
+                    onChange={(e) => setChallanType(e.target.value)}
+                  >
+                    <option value="Supply of Goods">Supply of Goods</option>
+                    <option value="Job Work / Hardware Dispatch">Job Work / Hardware Dispatch</option>
+                    <option value="Approval / Demo">Approval / Demo</option>
+                    <option value="Stock Transfer">Stock Transfer</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Dispatch Mode</label>
+                  <select
+                    className="select"
+                    value={dispatchMode}
+                    onChange={(e) => setDispatchMode(e.target.value)}
+                  >
+                    <option value="Road Transport">Road Transport</option>
+                    <option value="Own Fleet">Own Fleet</option>
+                    <option value="Courier / Express">Courier / Express</option>
+                    <option value="Hand Delivery">Hand Delivery</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Vehicle / LR No.</label>
+                  <input
+                    className="input mono"
+                    placeholder="e.g. MH-12-TR-4821"
+                    value={vehicleNo}
+                    onChange={(e) => setVehicleNo(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="line-items-box">
               <div className="line-items-head">
@@ -457,7 +525,7 @@ export default function DocumentModal({
               Cancel
             </button>
             <button type="submit" className="btn btn-primary">
-              {isEditing ? "Save Changes" : `Save ${isInvoice ? "Invoice" : "Quotation"}`}
+              {isEditing ? "Save Changes" : `Save ${docLabel}`}
             </button>
           </div>
         </form>

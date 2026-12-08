@@ -43,6 +43,7 @@ export default function DocumentPreviewModal({
   if (!doc) return null;
 
   const isInvoice = type === "invoice";
+  const isChallan = type === "challan";
   const paymentInfo = isInvoice ? getInvoicePaymentSummary(doc, payments) : null;
   const displayStatus = isInvoice ? paymentInfo.status : doc.status;
 
@@ -74,7 +75,7 @@ export default function DocumentPreviewModal({
     if (!sheetRef.current || downloading) return;
     setDownloading(true);
     try {
-      const filename = `${doc.number || (isInvoice ? "invoice" : "quotation")}.pdf`;
+      const filename = `${doc.number || (isInvoice ? "invoice" : isChallan ? "challan" : "quotation")}.pdf`;
       await exportElementToPDF(sheetRef.current, filename, templateId === "compact");
       if (onNotify) {
         onNotify(`Downloaded ${filename}`);
@@ -94,7 +95,7 @@ export default function DocumentPreviewModal({
         <div className="modal-header no-print">
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <h3 className="modal-title">
-              {isInvoice ? "Tax Invoice / Bill" : "Quotation"} — {doc.number}
+              {isInvoice ? "Tax Invoice / Bill" : isChallan ? "Delivery Challan" : "Quotation"} — {doc.number}
             </h3>
             <span className={`badge badge-${displayStatus.toLowerCase()}`}>{displayStatus}</span>
           </div>

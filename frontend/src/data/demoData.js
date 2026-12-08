@@ -81,6 +81,7 @@ export const DEFAULT_SETTINGS = {
   ifsc: "HDFC0001824",
   upiId: "apexcloud@hdfcbank",
   quotationPrefix: "QT",
+  challanPrefix: "DC",
   invoicePrefix: "INV",
   defaultTemplate: "tally",
   accentColor: "#000000",
@@ -441,5 +442,46 @@ export function createDemoDataset() {
     },
   ];
 
-  return { customers, products, quotations, invoices, payments, pipeline };
+  const challans = [
+    {
+      id: 4501,
+      number: "DC-2026-001",
+      customerId: 1001,
+      customerName: "Aarav Mehta",
+      customerCompany: "Mehta Retail & Distributors",
+      date: todayISO(-11),
+      dispatchDate: todayISO(-10),
+      challanType: "Supply of Goods",
+      dispatchMode: "Road Transport",
+      vehicleNo: "MH-12-TR-4821",
+      taxMode: "intra",
+      discountPercent: 0,
+      status: "Delivered",
+      notes: "Dispatched 2 license kits & 1 thermal printer unit in sealed box.",
+      terms: DEFAULT_SETTINGS.defaultTerms,
+      items: inv1Items,
+      ...calculateDocumentTotals(inv1Items, 0, "intra"),
+    },
+    {
+      id: 4502,
+      number: "DC-2026-002",
+      customerId: 1002,
+      customerName: "Priya Nair",
+      customerCompany: "Verve Logistics Pvt. Ltd.",
+      date: todayISO(-2),
+      dispatchDate: todayISO(0),
+      challanType: "Job Work / Hardware Dispatch",
+      dispatchMode: "Courier / Express",
+      vehicleNo: "KA-01-DL-9044",
+      taxMode: "inter",
+      discountPercent: 0,
+      status: "Dispatched",
+      notes: "Pre-billing consignment dispatch for Bengaluru hub.",
+      terms: DEFAULT_SETTINGS.defaultTerms,
+      items: inv2Items,
+      ...calculateDocumentTotals(inv2Items, 0, "inter"),
+    },
+  ];
+
+  return { customers, products, quotations, invoices, challans, payments, pipeline };
 }

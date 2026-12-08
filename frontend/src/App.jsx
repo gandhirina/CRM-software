@@ -17,6 +17,7 @@ import {
   SearchIcon,
   SettingsIcon,
   SunIcon,
+  TruckIcon,
   UsersIcon,
   ZapIcon,
 } from "./components/Icons";
@@ -71,11 +72,20 @@ function getInitialData() {
         ? createDemoDataset().pipeline
         : [];
 
+  const savedChallansRaw = localStorage.getItem("challans");
+  const challans =
+    savedChallansRaw !== null
+      ? readStorage("challans", [])
+      : savedCustomers.some((c) => c.id === 1001)
+        ? createDemoDataset().challans
+        : [];
+
   return {
     customers: savedCustomers,
     products: readStorage("products", []),
     quotations: readStorage("quotations", []),
     invoices: readStorage("invoices", []),
+    challans,
     payments: readStorage("payments", []),
     pipeline,
   };
@@ -87,6 +97,7 @@ const PAGE_META = {
   Products: { title: "Products & Services", subtitle: "Catalog with HSN/SAC codes & GST slabs" },
   Pipeline: { title: "Sales Pipeline", subtitle: "Track regular product deals & generate quotations" },
   Quotations: { title: "Quotations", subtitle: "Create proposals & convert to tax invoices" },
+  Challans: { title: "Delivery Challans", subtitle: "Dispatch slips, goods movement, Tally print & invoice conversion" },
   Invoices: { title: "GST Tax Invoices", subtitle: "Generate, print PDF & track collections" },
   SmartBilling: { title: "AI Smart Billing", subtitle: "Natural-language GST invoice & quotation generator" },
   Payments: { title: "Payments Ledger", subtitle: "UPI, bank transfer & settlement tracking" },
@@ -109,6 +120,7 @@ export default function App() {
   const [products, setProducts] = useState(initial.products);
   const [quotations, setQuotations] = useState(initial.quotations);
   const [invoices, setInvoices] = useState(initial.invoices);
+  const [challans, setChallans] = useState(initial.challans || []);
   const [payments, setPayments] = useState(initial.payments);
   const [pipeline, setPipeline] = useState(initial.pipeline || []);
   const [settings, setSettings] = useState(() => {
@@ -149,6 +161,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("invoices", JSON.stringify(invoices));
   }, [invoices]);
+
+  useEffect(() => {
+    localStorage.setItem("challans", JSON.stringify(challans));
+  }, [challans]);
 
   useEffect(() => {
     localStorage.setItem("payments", JSON.stringify(payments));
@@ -207,6 +223,23 @@ export default function App() {
         });
       }
     }
+    for (const dc of challans) {
+      if (
+        (dc.number || "").toLowerCase().includes(q) ||
+        (dc.customerCompany || "").toLowerCase().includes(q) ||
+        (dc.customerName || "").toLowerCase().includes(q) ||
+        (dc.vehicleNo || "").toLowerCase().includes(q)
+      ) {
+        results.push({
+          key: `dc-${dc.id}`,
+          kind: "Challan",
+          title: dc.number,
+          sub: dc.customerCompany || dc.customerName,
+          right: formatINR(dc.grandTotal),
+          onSelect: () => setPreviewState({ type: "challan", doc: dc }),
+        });
+      }
+    }
     for (const c of customers) {
       if (
         (c.name || "").toLowerCase().includes(q) ||
@@ -224,7 +257,7 @@ export default function App() {
       }
     }
     return results.slice(0, 8);
-  }, [globalQuery, invoices, quotations, customers]);
+  }, [globalQuery, invoices, quotations, challans, customers]);
 
   const notify = useCallback((message, variant = "success") => {
     const id = Date.now() + Math.random();
@@ -321,14 +354,15 @@ export default function App() {
     const resolvedType = isTwoArgCall ? docOrType : docModal?.type || "invoice";
     const docData = isTwoArgCall ? maybeDoc : docOrType;
     const isInvoice = resolvedType === "invoice";
-    const setter = isInvoice ? setInvoices : setQuotations;
+    const isChallan = resolvedType === "challan";
+    const setter = isInvoice ? setInvoices : isChallan ? setChallans : setQuotations;
 
     setter((prev) => {
       const exists = prev.some((d) => d.id === docData.id);
       return exists ? prev.map((d) => (d.id === docData.id ? docData : d)) : [docData, ...prev];
     });
 
-    if (!isInvoice && docData.pipelineDealId) {
+    if (resolvedType === "quotation" && docData.pipelineDealId) {
       setPipeline((prev) =>
         prev.map((d) =>
           d.id === docData.pipelineDealId
@@ -343,7 +377,8 @@ export default function App() {
       );
     }
 
-    notify(`${isInvoice ? "Invoice" : "Quotation"} ${docData.number} saved.`);
+    const typeLabel = isInvoice ? "Invoice" : isChallan ? "Delivery Challan" : "Quotation";
+    notify(`${typeLabel} ${docData.number} saved.`);
     setDocModal(null);
   }
 
@@ -352,6 +387,9 @@ export default function App() {
       setInvoices((prev) => prev.filter((i) => i.id !== id));
       setPayments((prev) => prev.filter((p) => p.invoiceId !== id));
       notify("Invoice deleted.", "info");
+    } else if (type === "challan") {
+      setChallans((prev) => prev.filter((c) => c.id !== id));
+      notify("Delivery Challan deleted.", "info");
     } else {
       setQuotations((prev) => prev.filter((q) => q.id !== id));
       notify("Quotation deleted.", "info");
@@ -363,25 +401,38 @@ export default function App() {
     notify(`Quotation status updated to ${status}.`);
   }
 
-  function handleConvertToInvoice(quote) {
+  function handleChallanStatusChange(id, status) {
+    setChallans((prev) => prev.map((c) => (c.id === id ? { ...c, status } : c)));
+    notify(`Delivery Challan status updated to ${status}.`);
+  }
+
+  function handleConvertToInvoice(sourceDoc, sourceType = "quotation") {
     const newNumber = generateDocNumber(settings.invoicePrefix || "INV", invoices);
+    const isFromChallan = sourceType === "challan" || Boolean(sourceDoc.dispatchDate || sourceDoc.challanType);
     const newInvoice = {
-      ...quote,
+      ...sourceDoc,
       id: Date.now(),
       number: newNumber,
-      quotationNumber: quote.number,
+      ...(isFromChallan ? { challanNumber: sourceDoc.number } : { quotationNumber: sourceDoc.number }),
       date: todayISO(),
       dueDate: todayISO(15),
       status: "Unpaid",
     };
     delete newInvoice.validUntil;
+    delete newInvoice.dispatchDate;
 
     setInvoices((prev) => [newInvoice, ...prev]);
-    setQuotations((prev) =>
-      prev.map((q) => (q.id === quote.id ? { ...q, status: "Converted" } : q))
-    );
+    if (isFromChallan) {
+      setChallans((prev) =>
+        prev.map((c) => (c.id === sourceDoc.id ? { ...c, status: "Converted" } : c))
+      );
+    } else {
+      setQuotations((prev) =>
+        prev.map((q) => (q.id === sourceDoc.id ? { ...q, status: "Converted" } : q))
+      );
+    }
     setPreviewState({ type: "invoice", doc: newInvoice });
-    notify(`Converted ${quote.number} to Tax Invoice ${newNumber}!`);
+    notify(`Converted ${sourceDoc.number} to Tax Invoice ${newNumber}!`);
   }
 
   // Payment handlers
@@ -408,6 +459,7 @@ export default function App() {
     setProducts(demo.products);
     setQuotations(demo.quotations);
     setInvoices(demo.invoices);
+    setChallans(demo.challans || []);
     setPayments(demo.payments);
     setPipeline(demo.pipeline || []);
     setSettings(DEFAULT_SETTINGS);
@@ -423,6 +475,7 @@ export default function App() {
       products,
       pipeline,
       quotations,
+      challans,
       invoices,
       payments,
     };
@@ -440,6 +493,7 @@ export default function App() {
     setCustomers([]);
     setProducts([]);
     setQuotations([]);
+    setChallans([]);
     setInvoices([]);
     setPayments([]);
     setPipeline([]);
@@ -449,6 +503,9 @@ export default function App() {
 
   const openQuotesCount = quotations.filter(
     (q) => q.status !== "Converted" && q.status !== "Rejected"
+  ).length;
+  const openChallansCount = challans.filter(
+    (c) => c.status !== "Converted" && c.status !== "Cancelled"
   ).length;
   const unpaidInvoicesCount = invoices.filter(
     (inv) => getInvoicePaymentSummary(inv, payments).balance > 0
@@ -471,6 +528,7 @@ export default function App() {
       items: [
         { id: "Pipeline", label: t.Pipeline, icon: <KanbanIcon />, badge: pipeline.filter((d) => d.stage !== "Won").length || null },
         { id: "Quotations", label: t.Quotations, icon: <FileTextIcon />, badge: openQuotesCount || null },
+        { id: "Challans", label: t.Challans, icon: <TruckIcon />, badge: openChallansCount || null },
         { id: "Invoices", label: t.Invoices, icon: <ReceiptIcon />, badge: unpaidInvoicesCount || null },
         { id: "SmartBilling", label: t.SmartBilling, icon: <ZapIcon /> },
         { id: "Payments", label: t.Payments, icon: <CreditCardIcon /> },
@@ -732,8 +790,29 @@ export default function App() {
                 setWhatsAppModal({ mode: "batch", docType: "quotation" })
               }
               onDelete={(id) => handleDeleteDocument("quotation", id)}
-              onConvertToInvoice={handleConvertToInvoice}
+              onConvertToInvoice={(doc) => handleConvertToInvoice(doc, "quotation")}
               onStatusChange={handleQuotationStatusChange}
+            />
+          )}
+
+          {page === "Challans" && (
+            <DocumentsPage
+              type="challan"
+              docs={challans}
+              onNew={() => openNewDocument("challan")}
+              onEdit={(doc) => setDocModal({ type: "challan", doc })}
+              onPreview={(doc, tplOverride) =>
+                setPreviewState({ type: "challan", doc, templateOverride: tplOverride })
+              }
+              onSendWhatsApp={(doc) =>
+                setWhatsAppModal({ mode: "single", docType: "challan", doc })
+              }
+              onAutoWhatsAppAll={() =>
+                setWhatsAppModal({ mode: "batch", docType: "challan" })
+              }
+              onDelete={(id) => handleDeleteDocument("challan", id)}
+              onConvertToInvoice={(doc) => handleConvertToInvoice(doc, "challan")}
+              onStatusChange={handleChallanStatusChange}
             />
           )}
 
@@ -811,7 +890,13 @@ export default function App() {
           initialDoc={docModal.doc}
           customers={customers}
           products={products}
-          existingDocs={docModal.type === "invoice" ? invoices : quotations}
+          existingDocs={
+            docModal.type === "invoice"
+              ? invoices
+              : docModal.type === "challan"
+                ? challans
+                : quotations
+          }
           settings={settings}
           onSave={handleSaveDocument}
           onClose={() => setDocModal(null)}
@@ -828,7 +913,7 @@ export default function App() {
           settings={settings}
           payments={payments}
           onClose={() => setPreviewState(null)}
-          onConvertToInvoice={handleConvertToInvoice}
+          onConvertToInvoice={(srcDoc) => handleConvertToInvoice(srcDoc, previewState.type)}
           onRecordPayment={(inv) => setPaymentModalInv(inv)}
           onNotify={notify}
         />
@@ -840,7 +925,13 @@ export default function App() {
           mode={whatsAppModal.mode}
           docType={whatsAppModal.docType}
           initialDoc={whatsAppModal.doc}
-          docs={whatsAppModal.docType === "invoice" ? invoices : quotations}
+          docs={
+            whatsAppModal.docType === "invoice"
+              ? invoices
+              : whatsAppModal.docType === "challan"
+                ? challans
+                : quotations
+          }
           customers={customers}
           payments={payments}
           settings={settings}

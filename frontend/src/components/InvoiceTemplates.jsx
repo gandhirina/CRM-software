@@ -141,7 +141,12 @@ export default function InvoiceTemplateView({
   const t = getTranslations(lang);
   const formatDate = formatReadableDate;
   const isInvoice = type === "invoice";
-  const docLabel = isInvoice ? t.taxInvoiceTitle : t.quotationTitle;
+  const isChallan = type === "challan";
+  const docLabel = isInvoice
+    ? t.taxInvoiceTitle
+    : isChallan
+      ? t.challanTitle || "DELIVERY CHALLAN"
+      : t.quotationTitle;
   const displayStatus = isInvoice ? paymentInfo.status : doc.status;
   const partyName = customer?.company || doc.customerCompany || doc.customerName;
 
@@ -210,7 +215,9 @@ export default function InvoiceTemplateView({
 
             <div className="tally-meta-grid tabular">
               <div className="tally-meta-cell">
-                <div className="tally-label">{isInvoice ? t.invoiceNo : "Quotation No."}</div>
+                <div className="tally-label">
+                  {isInvoice ? t.invoiceNo : isChallan ? t.challanNo || "Challan No." : "Quotation No."}
+                </div>
                 <div className="tally-meta-val mono">{doc.number}</div>
               </div>
               <div className="tally-meta-cell">
@@ -218,18 +225,26 @@ export default function InvoiceTemplateView({
                 <div className="tally-meta-val">{formatTallyDate(doc.date)}</div>
               </div>
               <div className="tally-meta-cell">
-                <div className="tally-label">{t.deliveryNote}</div>
-                <div className="tally-meta-val">{doc.quotationNumber || ""}</div>
-              </div>
-              <div className="tally-meta-cell">
-                <div className="tally-label">{t.paymentMode}</div>
+                <div className="tally-label">{isChallan ? "Dispatch / LR Note" : t.deliveryNote}</div>
                 <div className="tally-meta-val">
-                  {isInvoice && paymentInfo?.balance === 0 ? "PAID" : "IMMEDIATE"}
+                  {isChallan ? doc.challanType || "Supply" : doc.challanNumber || doc.quotationNumber || ""}
                 </div>
               </div>
               <div className="tally-meta-cell">
-                <div className="tally-label">{t.refNoDate}</div>
-                <div className="tally-meta-val">{doc.quotationNumber || ""}</div>
+                <div className="tally-label">{isChallan ? "Dispatched Through" : t.paymentMode}</div>
+                <div className="tally-meta-val">
+                  {isChallan
+                    ? doc.dispatchMode || "ROAD"
+                    : isInvoice && paymentInfo?.balance === 0
+                      ? "PAID"
+                      : "IMMEDIATE"}
+                </div>
+              </div>
+              <div className="tally-meta-cell">
+                <div className="tally-label">{isChallan ? "Motor Vehicle No." : t.refNoDate}</div>
+                <div className="tally-meta-val">
+                  {isChallan ? doc.vehicleNo || "—" : doc.challanNumber || doc.quotationNumber || ""}
+                </div>
               </div>
               <div className="tally-meta-cell">
                 <div className="tally-label">{t.otherRefs}</div>
@@ -240,8 +255,14 @@ export default function InvoiceTemplateView({
                 <div className="tally-meta-val">{doc.orderNo || ""}</div>
               </div>
               <div className="tally-meta-cell">
-                <div className="tally-label">{t.dated}</div>
-                <div className="tally-meta-val">{doc.orderDate ? formatTallyDate(doc.orderDate) : ""}</div>
+                <div className="tally-label">{isChallan ? "Dispatch Date" : t.dated}</div>
+                <div className="tally-meta-val">
+                  {isChallan
+                    ? formatTallyDate(doc.dispatchDate || doc.date)
+                    : doc.orderDate
+                      ? formatTallyDate(doc.orderDate)
+                      : ""}
+                </div>
               </div>
             </div>
           </div>
@@ -280,7 +301,12 @@ export default function InvoiceTemplateView({
                 const rowBase = Number(item.qty || 0) * Number(item.rate || 0);
                 const startVal = formatTallyDate(item.startDate || doc.date);
                 const endVal = formatTallyDate(
-                  item.endDate || (isInvoice ? doc.dueDate : doc.validUntil)
+                  item.endDate ||
+                    (isInvoice
+                      ? doc.dueDate
+                      : isChallan
+                        ? doc.dispatchDate || doc.date
+                        : doc.validUntil)
                 );
                 const durationVal = item.duration || `${item.qty} ${item.unit || "Nos"}`;
                 return (
@@ -532,7 +558,7 @@ export default function InvoiceTemplateView({
             className="tpl-compact-pill"
             style={{ background: accentColor }}
           >
-            {isInvoice ? "BILL / TAX INVOICE" : "ESTIMATE / QUOTATION"} &bull; {doc.number}
+            {isInvoice ? "BILL / TAX INVOICE" : isChallan ? "DELIVERY CHALLAN" : "ESTIMATE / QUOTATION"} &bull; {doc.number}
           </div>
         </div>
 
@@ -646,7 +672,7 @@ export default function InvoiceTemplateView({
               <table className="tpl-gst-meta tabular">
                 <tbody>
                   <tr>
-                    <td>{isInvoice ? "Invoice No" : "Quotation No"}</td>
+                    <td>{isInvoice ? "Invoice No" : isChallan ? "Challan No" : "Quotation No"}</td>
                     <td className="mono" style={{ fontWeight: 700 }}>{doc.number}</td>
                   </tr>
                   <tr>
@@ -957,7 +983,7 @@ export default function InvoiceTemplateView({
           <table className="sheet-meta-table tabular">
             <tbody>
               <tr>
-                <td>{isInvoice ? "Invoice #" : "Quotation #"}</td>
+                <td>{isInvoice ? "Invoice #" : isChallan ? "Challan #" : "Quotation #"}</td>
                 <td className="mono">{doc.number}</td>
               </tr>
               <tr>
@@ -1067,7 +1093,7 @@ export default function InvoiceTemplateView({
 
       <div className="sheet-footer">
         <div className="sheet-muted">
-          This is a computer-generated {isInvoice ? "tax invoice" : "quotation"}.
+          This is a computer-generated {isInvoice ? "tax invoice" : isChallan ? "delivery challan" : "quotation"}.
         </div>
         <div className="sheet-sign">
           <div style={{ fontSize: "12px", fontWeight: 700 }}>For {settings.companyName}</div>

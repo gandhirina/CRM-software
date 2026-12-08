@@ -149,6 +149,14 @@ export default function SettingsPage({
               />
             </div>
             <div className="field">
+              <label>Delivery Challan Prefix</label>
+              <input
+                className="input mono"
+                value={form.challanPrefix || "DC"}
+                onChange={(e) => setForm({ ...form, challanPrefix: e.target.value.toUpperCase() })}
+              />
+            </div>
+            <div className="field">
               <label>Invoice Prefix</label>
               <input
                 className="input mono"

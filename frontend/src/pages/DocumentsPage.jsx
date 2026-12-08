@@ -10,8 +10,15 @@ import {
   ReceiptIcon,
   SearchIcon,
   TrashIcon,
+  TruckIcon,
 } from "../components/Icons";
 import { formatDate, formatINR, getInvoicePaymentSummary } from "../utils/format";
+
+const STATUS_OPTIONS = {
+  invoice: ["Draft", "Unpaid", "Partial", "Paid", "Overdue"],
+  quotation: ["Draft", "Sent", "Accepted", "Converted", "Rejected"],
+  challan: ["Draft", "Dispatched", "Delivered", "Converted", "Cancelled"],
+};
 
 export default function DocumentsPage({
   type,
@@ -28,12 +35,13 @@ export default function DocumentsPage({
   onStatusChange,
 }) {
   const isInvoice = type === "invoice";
+  const isChallan = type === "challan";
+  const docSingular = isInvoice ? "Invoice" : isChallan ? "Challan" : "Quotation";
+  const docPlural = isInvoice ? "invoices" : isChallan ? "delivery challans" : "quotations";
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
-  const statusTabs = isInvoice
-    ? ["ALL", "Unpaid", "Partial", "Paid", "Overdue", "Draft"]
-    : ["ALL", "Draft", "Sent", "Accepted", "Converted", "Rejected"];
+  const statusTabs = ["ALL", ...(STATUS_OPTIONS[type] || STATUS_OPTIONS.quotation)];
 
   const enrichedDocs = useMemo(() => {
     return docs.map((doc) => {
@@ -66,7 +74,7 @@ export default function DocumentsPage({
             <SearchIcon />
             <input
               className="search-input"
-              placeholder={`Search ${isInvoice ? "invoices" : "quotations"} or customer...`}
+              placeholder={`Search ${docPlural} or customer...`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -93,7 +101,7 @@ export default function DocumentsPage({
             </button>
           )}
           <button type="button" className="btn btn-primary" onClick={onNew}>
-            <PlusIcon /> New {isInvoice ? "Invoice" : "Quotation"}
+            <PlusIcon /> New {docSingular}
           </button>
         </div>
       </div>
@@ -102,7 +110,7 @@ export default function DocumentsPage({
         <div className="panel-header">
           <div>
             <div className="panel-title">
-              {isInvoice ? "GST Tax Invoices" : "Sales Quotations"} ({filtered.length})
+              {isInvoice ? "GST Tax Invoices" : isChallan ? "Delivery Challans" : "Sales Quotations"} ({filtered.length})
             </div>
             <div className="panel-subtitle tabular">
               Filtered total: <strong>{formatINR(totalValue)}</strong>
@@ -113,21 +121,23 @@ export default function DocumentsPage({
         {filtered.length === 0 ? (
           <div className="empty-state">
             <div className="empty-icon">
-              {isInvoice ? <ReceiptIcon size={22} /> : <FileTextIcon size={22} />}
+              {isInvoice ? <ReceiptIcon size={22} /> : isChallan ? <TruckIcon size={22} /> : <FileTextIcon size={22} />}
             </div>
             <div className="empty-title">
               {docs.length === 0
-                ? `No ${isInvoice ? "invoices" : "quotations"} created yet`
-                : `No matching ${isInvoice ? "invoices" : "quotations"}`}
+                ? `No ${docPlural} created yet`
+                : `No matching ${docPlural}`}
             </div>
             <div className="empty-desc">
               {isInvoice
                 ? "Generate GST-ready tax invoices with CGST/SGST or IGST and print/export as PDF."
-                : "Create itemized quotations for clients and convert approved quotes straight into invoices."}
+                : isChallan
+                  ? "Create delivery challans for goods movement, job work, or consignment dispatch and convert to tax invoices in one click."
+                  : "Create itemized quotations for clients and convert approved quotes straight into invoices."}
             </div>
             {docs.length === 0 && (
               <button type="button" className="btn btn-primary" onClick={onNew}>
-                <PlusIcon /> Create {isInvoice ? "Invoice" : "Quotation"}
+                <PlusIcon /> Create {docSingular}
               </button>
             )}
           </div>
@@ -136,11 +146,11 @@ export default function DocumentsPage({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>{isInvoice ? "Invoice #" : "Quote #"}</th>
+                  <th>{isInvoice ? "Invoice #" : isChallan ? "Challan #" : "Quote #"}</th>
                   <th>Customer</th>
                   <th>Issue Date</th>
-                  <th>{isInvoice ? "Due Date" : "Valid Until"}</th>
-                  <th className="text-right">Tax</th>
+                  <th>{isInvoice ? "Due Date" : isChallan ? "Dispatch Date" : "Valid Until"}</th>
+                  <th className="text-right">{isChallan ? "Vehicle / Mode" : "Tax"}</th>
                   <th className="text-right">Grand Total</th>
                   <th>Status</th>
                   <th className="text-right">Actions</th>
@@ -156,18 +166,32 @@ export default function DocumentsPage({
                       {doc.quotationNumber && (
                         <div className="cell-sub mono">From {doc.quotationNumber}</div>
                       )}
+                      {doc.challanNumber && (
+                        <div className="cell-sub mono">From {doc.challanNumber}</div>
+                      )}
                     </td>
                     <td>
                       <div className="cell-main">{label}</div>
                       <div className="cell-sub">{doc.customerName}</div>
                     </td>
                     <td className="tabular">{formatDate(doc.date)}</td>
-                    <td className="tabular">{formatDate(isInvoice ? doc.dueDate : doc.validUntil)}</td>
+                    <td className="tabular">
+                      {formatDate(isInvoice ? doc.dueDate : isChallan ? doc.dispatchDate || doc.date : doc.validUntil)}
+                    </td>
                     <td className="text-right tabular">
-                      <div>{formatINR(doc.totalTax)}</div>
-                      <div className="cell-sub">
-                        {doc.taxMode === "inter" ? "IGST" : "CGST+SGST"}
-                      </div>
+                      {isChallan ? (
+                        <>
+                          <div>{doc.vehicleNo || "—"}</div>
+                          <div className="cell-sub">{doc.dispatchMode || doc.challanType || "Supply"}</div>
+                        </>
+                      ) : (
+                        <>
+                          <div>{formatINR(doc.totalTax)}</div>
+                          <div className="cell-sub">
+                            {doc.taxMode === "inter" ? "IGST" : "CGST+SGST"}
+                          </div>
+                        </>
+                      )}
                     </td>
                     <td className="text-right tabular">
                       <div className="cell-main">{formatINR(doc.grandTotal)}</div>
@@ -183,11 +207,11 @@ export default function DocumentsPage({
                           value={doc.effectiveStatus}
                           onChange={(e) => onStatusChange(doc.id, e.target.value)}
                         >
-                          <option value="Draft">Draft</option>
-                          <option value="Sent">Sent</option>
-                          <option value="Accepted">Accepted</option>
-                          <option value="Converted">Converted</option>
-                          <option value="Rejected">Rejected</option>
+                          {(STATUS_OPTIONS[type] || []).map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
                         </select>
                       ) : (
                         <span className={`badge badge-${doc.effectiveStatus.toLowerCase()}`}>
@@ -205,12 +229,12 @@ export default function DocumentsPage({
                         >
                           <EyeIcon size={13} /> PDF / Print
                         </button>
-                        {isInvoice && (
+                        {(isInvoice || isChallan) && (
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
                             onClick={() => onPreview(doc, "tally")}
-                            title="Open Classic Tally Invoice"
+                            title={`Open Classic Tally ${docSingular}`}
                           >
                             Tally
                           </button>
@@ -226,7 +250,10 @@ export default function DocumentsPage({
                           </button>
                         )}
 
-                        {!isInvoice && doc.effectiveStatus !== "Converted" && (
+                        {!isInvoice &&
+                          doc.effectiveStatus !== "Converted" &&
+                          doc.effectiveStatus !== "Cancelled" &&
+                          doc.effectiveStatus !== "Rejected" && (
                           <button
                             type="button"
                             className="btn btn-success btn-sm"
