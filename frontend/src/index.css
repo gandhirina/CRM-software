@@ -1,0 +1,131 @@
+:root {
+  --bg-canvas: #f3f3f3;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eaeaea;
+  --bg-hover: #e2e2e2;
+  --bg-sidebar: #000000;
+  --bg-sidebar-hover: #1a1a1a;
+  --bg-sidebar-active: #262626;
+  --bg-topbar: rgba(255, 255, 255, 0.94);
+  --bg-canvas-glow: none;
+
+  --text-primary: #000000;
+  --text-secondary: #333333;
+  --text-muted: #666666;
+  --text-on-dark: #ffffff;
+  --text-on-dark-muted: #a3a3a3;
+
+  --border: transparent;
+  --border-subtle: transparent;
+  --border-strong: transparent;
+
+  --primary: #000000;
+  --primary-hover: #222222;
+  --primary-soft: #eaeaea;
+  --primary-border: transparent;
+
+  --success: #111111;
+  --success-soft: #eaeaea;
+  --warning: #262626;
+  --warning-soft: #eaeaea;
+  --danger: #000000;
+  --danger-soft: #e2e2e2;
+  --info: #171717;
+  --info-soft: #eaeaea;
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #000000;
+  --bg-surface: #121212;
+  --bg-subtle: #1e1e1e;
+  --bg-hover: #292929;
+  --bg-topbar: rgba(0, 0, 0, 0.94);
+  --bg-canvas-glow: none;
+
+  --text-primary: #ffffff;
+  --text-secondary: #d4d4d4;
+  --text-muted: #9a9a9a;
+
+  --border: transparent;
+  --border-subtle: transparent;
+  --border-strong: transparent;
+
+  --primary: #ffffff;
+  --primary-hover: #e5e5e5;
+  --primary-soft: #262626;
+  --primary-border: transparent;
+  --success: #ffffff;
+  --success-soft: #262626;
+  --warning: #e5e5e5;
+  --warning-soft: #262626;
+  --danger: #ffffff;
+  --danger-soft: #2e2e2e;
+  --info: #ffffff;
+  --info-soft: #262626;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--display);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
