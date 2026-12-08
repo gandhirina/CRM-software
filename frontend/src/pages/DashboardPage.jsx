@@ -1,14 +1,9 @@
-import { BarColumnChart, DonutChart } from "../components/Charts";
 import {
-  BarChartIcon,
   CreditCardIcon,
   EyeIcon,
   FileTextIcon,
-  LayersIcon,
   PlusIcon,
-  QrCodeIcon,
   ReceiptIcon,
-  SparklesIcon,
   UsersIcon,
 } from "../components/Icons";
 import { formatDate, formatINR, getInvoicePaymentSummary } from "../utils/format";
@@ -22,11 +17,9 @@ export default function DashboardPage({
   payments,
   lang = "en",
   onNavigate,
-  onOpenSmartHub,
   onNewQuotation,
   onNewInvoice,
   onPreviewDoc,
-  onLoadDemo,
 }) {
   const t = getTranslations(lang);
   const totalInvoiced = invoices.reduce((sum, inv) => sum + (Number(inv.grandTotal) || 0), 0);
@@ -37,43 +30,6 @@ export default function DashboardPage({
   );
   const openQuotes = quotations.filter((q) => q.status !== "Converted" && q.status !== "Rejected");
   const openQuoteValue = openQuotes.reduce((sum, q) => sum + (Number(q.grandTotal) || 0), 0);
-  const collectionPct = totalInvoiced > 0 ? Math.min(100, Math.round((totalCollected / totalInvoiced) * 100)) : 0;
-
-  let paidAmount = 0;
-  let partialOrUnpaid = 0;
-  let overdueAmount = 0;
-  for (const inv of invoices) {
-    const s = getInvoicePaymentSummary(inv, payments);
-    paidAmount += s.paid;
-    if (s.status === "Overdue") {
-      overdueAmount += s.balance;
-    } else {
-      partialOrUnpaid += s.balance;
-    }
-  }
-
-  const pipelineBars = [
-    {
-      label: "Quotations",
-      value: quotations.reduce((s, q) => s + (Number(q.grandTotal) || 0), 0),
-      gradient: "linear-gradient(180deg, #000000 0%, #262626 100%)",
-    },
-    {
-      label: "Invoiced",
-      value: totalInvoiced,
-      gradient: "linear-gradient(180deg, #262626 0%, #404040 100%)",
-    },
-    {
-      label: "Collected",
-      value: totalCollected,
-      gradient: "linear-gradient(180deg, #525252 0%, #737373 100%)",
-    },
-    {
-      label: "Pending",
-      value: pendingReceivable,
-      gradient: "linear-gradient(180deg, #737373 0%, #a3a3a3 100%)",
-    },
-  ];
 
   const isEmpty =
     customers.length === 0 &&
@@ -83,152 +39,26 @@ export default function DashboardPage({
 
   return (
     <div>
-      {!isEmpty && (
-        <div className="hero-card">
-          <div className="hero-content">
-            <div className="hero-eyebrow">
-              <SparklesIcon size={13} /> {t.heroEyebrow}
-            </div>
-            <h2 className="hero-title">
-              {openQuotes.length > 0
-                ? `${openQuotes.length} active quotation${openQuotes.length > 1 ? "s" : ""} worth ${formatINR(openQuoteValue)}`
-                : t.heroWorkspace}
-            </h2>
-            <p className="hero-desc">{t.heroDesc}</p>
-            <div style={{ display: "flex", gap: "10px", marginTop: "14px", flexWrap: "wrap" }}>
-              <button type="button" className="btn btn-primary" onClick={onNewInvoice}>
-                <PlusIcon size={15} /> {t.createTaxInvoice}
-              </button>
-              <button type="button" className="btn btn-glass" onClick={onNewQuotation}>
-                <PlusIcon size={15} /> {t.createQuotation}
-              </button>
-              <button
-                type="button"
-                className="btn btn-glass"
-                onClick={() => onNavigate("SmartBilling")}
-              >
-                {t.SmartBilling}
-              </button>
-              <button
-                type="button"
-                className="btn btn-glass"
-                onClick={() => onOpenSmartHub && onOpenSmartHub("qr")}
-              >
-                <QrCodeIcon size={15} /> {t.qrScan}
-              </button>
-            </div>
-          </div>
-
-          <div className="hero-right">
-            <div className="hero-progress-box">
-              <div className="hero-progress-top">
-                <span>{t.collectionProgress}</span>
-                <strong className="tabular">{collectionPct}%</strong>
-              </div>
-              <div className="hero-progress-track">
-                <div className="hero-progress-fill" style={{ width: `${collectionPct}%` }} />
-              </div>
-              <div style={{ fontSize: "11.5px", color: "#cbd5e1", marginTop: "8px" }} className="tabular">
-                {formatINR(totalCollected)} collected of {formatINR(totalInvoiced)}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {isEmpty && (
         <div className="demo-banner">
           <div>
             <div style={{ fontWeight: 700, fontSize: "15px", color: "var(--text-primary)" }}>
-              Welcome to BillFlow CRM &amp; GST Billing Suite
+              Welcome to SETURAKSH SUSTAINABLE EngiSafe CRM Workspace
             </div>
             <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "3px" }}>
-              Start adding your own customers and products, or load realistic sample CRM data to explore quotations, GST invoices, payments, and reports immediately.
+              Add your customers, products, quotations, delivery challans, and GST invoices to get started.
             </div>
           </div>
           <div style={{ display: "flex", gap: "10px" }}>
-            <button type="button" className="btn btn-primary" onClick={onLoadDemo}>
-              <SparklesIcon size={15} /> Load Sample CRM Data
-            </button>
             <button type="button" className="btn btn-secondary" onClick={() => onNavigate("Customers")}>
               Add First Customer
+            </button>
+            <button type="button" className="btn btn-primary" onClick={onNewInvoice}>
+              <PlusIcon size={15} /> Create Invoice
             </button>
           </div>
         </div>
       )}
-
-      <div className="quick-strip">
-        <button type="button" className="quick-tile" onClick={onNewQuotation}>
-          <div className="kpi-icon blue">
-            <FileTextIcon />
-          </div>
-          <div>
-            <div className="quick-tile-title">{t.newQuotation}</div>
-            <div className="quick-tile-sub">Draft &amp; send proposal</div>
-          </div>
-        </button>
-
-        <button type="button" className="quick-tile" onClick={onNewInvoice}>
-          <div className="kpi-icon green">
-            <ReceiptIcon />
-          </div>
-          <div>
-            <div className="quick-tile-title">{t.tallyInvoice}</div>
-            <div className="quick-tile-sub">Tax billing &amp; PDF</div>
-          </div>
-        </button>
-
-        <button type="button" className="quick-tile" onClick={() => onNavigate("Customers")}>
-          <div className="kpi-icon sky">
-            <UsersIcon />
-          </div>
-          <div>
-            <div className="quick-tile-title">{t.manageClients}</div>
-            <div className="quick-tile-sub">{customers.length} active accounts</div>
-          </div>
-        </button>
-
-        <button type="button" className="quick-tile" onClick={() => onNavigate("SmartBilling")}>
-          <div className="kpi-icon amber">
-            <BarChartIcon />
-          </div>
-          <div>
-            <div className="quick-tile-title">{t.autoGstCalc}</div>
-            <div className="quick-tile-sub">Instant tax &amp; smart bill</div>
-          </div>
-        </button>
-      </div>
-
-      {/* Smart CRM AI Quick Hub Strip */}
-      <div className="quick-strip" style={{ marginBottom: 18 }}>
-        <button
-          type="button"
-          className="quick-tile"
-          onClick={() => onOpenSmartHub && onOpenSmartHub("qr")}
-        >
-          <div className="kpi-icon green">
-            <QrCodeIcon />
-          </div>
-          <div>
-            <div className="quick-tile-title">{t.qrScan}</div>
-            <div className="quick-tile-sub">Instant QR verify</div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className="quick-tile"
-          onClick={() => onOpenSmartHub && onOpenSmartHub("phases")}
-        >
-          <div className="kpi-icon sky">
-            <LayersIcon />
-          </div>
-          <div>
-            <div className="quick-tile-title">{t.phases16}</div>
-            <div className="quick-tile-sub">Basic CRM to Pro Finish</div>
-          </div>
-        </button>
-      </div>
 
       <div className="kpi-grid">
         <div className="kpi-card">
@@ -275,40 +105,6 @@ export default function DashboardPage({
           </div>
           <div className="kpi-value tabular">{customers.length}</div>
           <div className="kpi-meta">{products.length} products &amp; services in catalog</div>
-        </div>
-      </div>
-
-      <div className="grid-3-1">
-        <div className="panel">
-          <div className="panel-header">
-            <div>
-              <div className="panel-title">Billing Pipeline Summary</div>
-              <div className="panel-subtitle">Quotations vs Invoiced vs Collections</div>
-            </div>
-          </div>
-          <div className="panel-body">
-            <BarColumnChart bars={pipelineBars} height={165} />
-          </div>
-        </div>
-
-        <div className="panel">
-          <div className="panel-header">
-            <div>
-              <div className="panel-title">Receivables Health</div>
-              <div className="panel-subtitle">Invoice settlement split</div>
-            </div>
-          </div>
-          <div className="panel-body">
-            <DonutChart
-              centerLabel="Collected"
-              centerValue={`${collectionPct}%`}
-              segments={[
-                { label: "Paid", value: paidAmount, color: "#000000" },
-                { label: "Unpaid / Partial", value: partialOrUnpaid, color: "#737373" },
-                { label: "Overdue", value: overdueAmount, color: "#d4d4d4" },
-              ]}
-            />
-          </div>
         </div>
       </div>
 

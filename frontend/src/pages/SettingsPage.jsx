@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { BRAND_COLORS, INVOICE_TEMPLATES } from "../data/demoData";
-import { CheckIcon, DownloadIcon, SparklesIcon, TrashIcon } from "../components/Icons";
+import { CheckIcon, DownloadIcon, TrashIcon } from "../components/Icons";
 
 export default function SettingsPage({
   settings,
   onSaveSettings,
-  onLoadDemo,
   onExportBackup,
   onResetAll,
 }) {
@@ -218,9 +217,6 @@ export default function SettingsPage({
           </div>
         </div>
         <div className="panel-body" style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-secondary" onClick={onLoadDemo}>
-            <SparklesIcon /> Load Sample CRM Data
-          </button>
           <button type="button" className="btn btn-secondary" onClick={onExportBackup}>
             <DownloadIcon /> Download JSON Backup
           </button>

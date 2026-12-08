@@ -6,20 +6,16 @@ import {
   CreditCardIcon,
   DashboardIcon,
   FileTextIcon,
-  KanbanIcon,
-  LayersIcon,
   MenuIcon,
   MoonIcon,
   PackageIcon,
   PlusIcon,
-  QrCodeIcon,
   ReceiptIcon,
   SearchIcon,
   SettingsIcon,
   SunIcon,
   TruckIcon,
   UsersIcon,
-  ZapIcon,
 } from "./components/Icons";
 import DocumentModal from "./components/DocumentModal";
 import DocumentPreviewModal from "./components/DocumentPreviewModal";
@@ -27,17 +23,14 @@ import PaymentModal from "./components/PaymentModal";
 import WhatsAppBillModal from "./components/WhatsAppBillModal";
 import AIChatWidget from "./components/AIChatWidget";
 import { SeturakshBrand } from "./components/SeturakshBrand";
-import { createDemoDataset, DEFAULT_SETTINGS } from "./data/demoData";
+import { DEFAULT_SETTINGS } from "./data/demoData";
 import CustomersPage from "./pages/CustomersPage";
 import DashboardPage from "./pages/DashboardPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import ProductsPage from "./pages/ProductsPage";
 import ReportsPage from "./pages/ReportsPage";
-import SalesPipelinePage from "./pages/SalesPipelinePage";
 import SettingsPage from "./pages/SettingsPage";
-import SmartHubPage from "./pages/SmartHubPage";
-import SmartBillingPage from "./pages/SmartBillingPage";
 import { formatINR, generateDocNumber, getInvoicePaymentSummary, todayISO } from "./utils/format";
 import { getTranslations, LANGUAGES } from "./utils/translations";
 
@@ -50,44 +43,32 @@ function readStorage(key, fallback) {
   }
 }
 
-function getInitialData() {
-  const initialized = localStorage.getItem("crm_initialized");
-  const hasExisting =
-    localStorage.getItem("customers") ||
-    localStorage.getItem("products") ||
-    localStorage.getItem("quotations") ||
-    localStorage.getItem("invoices");
+const DEMO_SEED_IDS = {
+  customers: new Set([1001, 1002, 1003, 1004]),
+  products: new Set([2001, 2002, 2003, 2004, 2005]),
+  quotations: new Set([3001, 3002]),
+  invoices: new Set([4001, 4002, 4003]),
+  challans: new Set([4501, 4502]),
+  payments: new Set([5001, 5002]),
+};
 
-  if (!initialized && !hasExisting) {
+function getInitialData() {
+  const demoRemoved = localStorage.getItem("crm_demo_removed_v1");
+  const filterDemo = (key, list) =>
+    demoRemoved ? list : (Array.isArray(list) ? list : []).filter((row) => !DEMO_SEED_IDS[key].has(row?.id));
+
+  if (!demoRemoved) {
+    localStorage.setItem("crm_demo_removed_v1", "true");
     localStorage.setItem("crm_initialized", "true");
-    return createDemoDataset();
   }
 
-  const savedCustomers = readStorage("customers", []);
-  const savedPipelineRaw = localStorage.getItem("crm_pipeline");
-  const pipeline =
-    savedPipelineRaw !== null
-      ? readStorage("crm_pipeline", [])
-      : savedCustomers.some((c) => c.id === 1001)
-        ? createDemoDataset().pipeline
-        : [];
-
-  const savedChallansRaw = localStorage.getItem("challans");
-  const challans =
-    savedChallansRaw !== null
-      ? readStorage("challans", [])
-      : savedCustomers.some((c) => c.id === 1001)
-        ? createDemoDataset().challans
-        : [];
-
   return {
-    customers: savedCustomers,
-    products: readStorage("products", []),
-    quotations: readStorage("quotations", []),
-    invoices: readStorage("invoices", []),
-    challans,
-    payments: readStorage("payments", []),
-    pipeline,
+    customers: filterDemo("customers", readStorage("customers", [])),
+    products: filterDemo("products", readStorage("products", [])),
+    quotations: filterDemo("quotations", readStorage("quotations", [])),
+    invoices: filterDemo("invoices", readStorage("invoices", [])),
+    challans: filterDemo("challans", readStorage("challans", [])),
+    payments: filterDemo("payments", readStorage("payments", [])),
   };
 }
 
@@ -95,21 +76,17 @@ const PAGE_META = {
   Dashboard: { title: "Dashboard", subtitle: "Client relationships, billing velocity & smart growth" },
   Customers: { title: "Customers", subtitle: "Client directory, GSTIN & billing details" },
   Products: { title: "Products & Services", subtitle: "Catalog with HSN/SAC codes & GST slabs" },
-  Pipeline: { title: "Sales Pipeline", subtitle: "Track regular product deals & generate quotations" },
   Quotations: { title: "Quotations", subtitle: "Create proposals & convert to tax invoices" },
   Challans: { title: "Delivery Challans", subtitle: "Dispatch slips, goods movement, Tally print & invoice conversion" },
   Invoices: { title: "GST Tax Invoices", subtitle: "Generate, print PDF & track collections" },
-  SmartBilling: { title: "AI Smart Billing", subtitle: "Natural-language GST invoice & quotation generator" },
   Payments: { title: "Payments Ledger", subtitle: "UPI, bank transfer & settlement tracking" },
   Reports: { title: "Reports & GST Summary", subtitle: "Output GST liability & revenue insights" },
-  SmartHub: { title: "SmartDesk Hub", subtitle: "QR invoice scan, WhatsApp billing & Phases 1–6" },
   Settings: { title: "Settings", subtitle: "Company profile, bank details & data backup" },
 };
 
 export default function App() {
   const [initial] = useState(getInitialData);
   const [page, setPage] = useState("Dashboard");
-  const [smartHubTab, setSmartHubTab] = useState("qr");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("crm_theme") || "light");
   const [lang, setLang] = useState(() => localStorage.getItem("crm_lang") || "en");
@@ -122,20 +99,16 @@ export default function App() {
   const [invoices, setInvoices] = useState(initial.invoices);
   const [challans, setChallans] = useState(initial.challans || []);
   const [payments, setPayments] = useState(initial.payments);
-  const [pipeline, setPipeline] = useState(initial.pipeline || []);
   const [settings, setSettings] = useState(() => {
     const saved = readStorage("crm_settings", {});
-    const isLegacyDefault = saved.companyName === "Apex Cloud Solutions Pvt. Ltd.";
+    const isLegacyDummy =
+      saved.companyName === "Apex Cloud Solutions Pvt. Ltd." ||
+      saved.email === "billing@apexcloud.in" ||
+      saved.gstin === "27AABCA9021D1Z5";
     const needsTallyDefault = !saved.defaultTemplate || saved.defaultTemplate === "executive";
     return {
       ...DEFAULT_SETTINGS,
-      ...saved,
-      ...(isLegacyDefault
-        ? {
-            companyName: DEFAULT_SETTINGS.companyName,
-            tagline: DEFAULT_SETTINGS.tagline,
-          }
-        : {}),
+      ...(isLegacyDummy ? {} : saved),
       ...(needsTallyDefault ? { defaultTemplate: "tally" } : {}),
     };
   });
@@ -169,10 +142,6 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("payments", JSON.stringify(payments));
   }, [payments]);
-
-  useEffect(() => {
-    localStorage.setItem("crm_pipeline", JSON.stringify(pipeline));
-  }, [pipeline]);
 
   useEffect(() => {
     localStorage.setItem("crm_settings", JSON.stringify(settings));
@@ -272,12 +241,6 @@ export default function App() {
     setSidebarOpen(false);
   }
 
-  function openSmartHub(tabName = "qr") {
-    setSmartHubTab(tabName);
-    setPage("SmartHub");
-    setSidebarOpen(false);
-  }
-
   // Customer handlers
   function handleSaveCustomer(customer) {
     setCustomers((prev) => {
@@ -306,39 +269,7 @@ export default function App() {
     notify("Product removed from catalog.", "info");
   }
 
-  // Pipeline handlers
-  function handleSaveDeal(deal) {
-    setPipeline((prev) => {
-      const exists = prev.some((d) => d.id === deal.id);
-      return exists ? prev.map((d) => (d.id === deal.id ? deal : d)) : [deal, ...prev];
-    });
-    notify(`Pipeline deal "${deal.title}" saved.`);
-  }
-
-  function handleDeleteDeal(id) {
-    setPipeline((prev) => prev.filter((d) => d.id !== id));
-    notify("Pipeline deal removed.", "info");
-  }
-
-  function handleDealStageChange(id, stage) {
-    setPipeline((prev) => prev.map((d) => (d.id === id ? { ...d, stage } : d)));
-    notify(`Deal moved to ${stage}.`);
-  }
-
-  function handleMakeQuotationFromDeal(deal) {
-    setDocModal({
-      type: "quotation",
-      doc: {
-        customerId: deal.customerId,
-        pipelineDealId: deal.id,
-        status: "Sent",
-        notes: deal.notes || `Prepared from pipeline deal: ${deal.title}`,
-        items: (deal.items || []).map((item) => ({ ...item, id: Date.now() + Math.random() })),
-      },
-    });
-  }
-
-  // Quotation & Invoice handlers
+  // Quotation, Challan & Invoice handlers
   function openNewDocument(type, prefillCustomerId = null) {
     if (customers.length === 0) {
       notify("Add a customer first before creating a document.", "error");
@@ -361,21 +292,6 @@ export default function App() {
       const exists = prev.some((d) => d.id === docData.id);
       return exists ? prev.map((d) => (d.id === docData.id ? docData : d)) : [docData, ...prev];
     });
-
-    if (resolvedType === "quotation" && docData.pipelineDealId) {
-      setPipeline((prev) =>
-        prev.map((d) =>
-          d.id === docData.pipelineDealId
-            ? {
-                ...d,
-                quotationId: docData.id,
-                quotationNumber: docData.number,
-                stage: d.stage === "Won" ? "Won" : "Quote Sent",
-              }
-            : d
-        )
-      );
-    }
 
     const typeLabel = isInvoice ? "Invoice" : isChallan ? "Delivery Challan" : "Quotation";
     notify(`${typeLabel} ${docData.number} saved.`);
@@ -453,27 +369,12 @@ export default function App() {
     notify("Business settings saved.");
   }
 
-  function handleLoadDemo() {
-    const demo = createDemoDataset();
-    setCustomers(demo.customers);
-    setProducts(demo.products);
-    setQuotations(demo.quotations);
-    setInvoices(demo.invoices);
-    setChallans(demo.challans || []);
-    setPayments(demo.payments);
-    setPipeline(demo.pipeline || []);
-    setSettings(DEFAULT_SETTINGS);
-    localStorage.setItem("crm_initialized", "true");
-    notify("Sample CRM & GST billing data loaded!");
-  }
-
   function handleExportBackup() {
     const payload = {
       exportedAt: new Date().toISOString(),
       settings,
       customers,
       products,
-      pipeline,
       quotations,
       challans,
       invoices,
@@ -496,7 +397,6 @@ export default function App() {
     setChallans([]);
     setInvoices([]);
     setPayments([]);
-    setPipeline([]);
     localStorage.setItem("crm_initialized", "true");
     notify("All CRM records cleared.", "info");
   }
@@ -526,19 +426,10 @@ export default function App() {
     {
       label: t.navBilling,
       items: [
-        { id: "Pipeline", label: t.Pipeline, icon: <KanbanIcon />, badge: pipeline.filter((d) => d.stage !== "Won").length || null },
         { id: "Quotations", label: t.Quotations, icon: <FileTextIcon />, badge: openQuotesCount || null },
         { id: "Challans", label: t.Challans, icon: <TruckIcon />, badge: openChallansCount || null },
         { id: "Invoices", label: t.Invoices, icon: <ReceiptIcon />, badge: unpaidInvoicesCount || null },
-        { id: "SmartBilling", label: t.SmartBilling, icon: <ZapIcon /> },
         { id: "Payments", label: t.Payments, icon: <CreditCardIcon /> },
-      ],
-    },
-    {
-      label: t.navSmart,
-      items: [
-        { id: "SmartHub-qr", targetPage: "SmartHub", tab: "qr", label: t.qrScan, icon: <QrCodeIcon /> },
-        { id: "SmartHub-phases", targetPage: "SmartHub", tab: "phases", label: t.phases16, icon: <LayersIcon /> },
       ],
     },
     {
@@ -570,17 +461,13 @@ export default function App() {
           <div key={group.label} className="nav-section">
             <div className="nav-section-label">{group.label}</div>
             {group.items.map((item) => {
-              const isActive = item.targetPage
-                ? page === item.targetPage && smartHubTab === item.tab
-                : page === item.id;
+              const isActive = page === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   className={`nav-item ${isActive ? "active" : ""}`}
-                  onClick={() =>
-                    item.targetPage ? openSmartHub(item.tab) : navigateTo(item.id)
-                  }
+                  onClick={() => navigateTo(item.id)}
                 >
                   <span className="nav-item-left">
                     {item.icon}
@@ -592,17 +479,6 @@ export default function App() {
             })}
           </div>
         ))}
-
-        <div className="sidebar-footer">
-          <div className="sidebar-company-status">
-            <span className="status-pulse" />
-            <span>GST Billing Active</span>
-          </div>
-          <div className="sidebar-company-name">{settings.companyName}</div>
-          <div className="sidebar-company-gst mono">
-            {settings.gstin ? `GSTIN: ${settings.gstin}` : "Configure GSTIN in Settings"}
-          </div>
-        </div>
       </aside>
 
       <div className="workspace">
@@ -724,22 +600,6 @@ export default function App() {
               onNewQuotation={() => openNewDocument("quotation")}
               onNewInvoice={() => openNewDocument("invoice")}
               onPreviewDoc={(doc, type) => setPreviewState({ doc, type })}
-              onLoadDemo={handleLoadDemo}
-            />
-          )}
-
-          {page === "SmartHub" && (
-            <SmartHubPage
-              activeTab={smartHubTab}
-              onTabChange={setSmartHubTab}
-              customers={customers}
-              invoices={invoices}
-              payments={payments}
-              onSaveCustomer={handleSaveCustomer}
-              onNavigate={navigateTo}
-              onPreviewInvoice={(inv) => setPreviewState({ type: "invoice", doc: inv })}
-              onRecordPayment={(inv) => setPaymentModalInv(inv)}
-              onNotify={notify}
             />
           )}
 
@@ -759,20 +619,6 @@ export default function App() {
               products={products}
               onSaveProduct={handleSaveProduct}
               onDeleteProduct={handleDeleteProduct}
-            />
-          )}
-
-          {page === "Pipeline" && (
-            <SalesPipelinePage
-              deals={pipeline}
-              customers={customers}
-              products={products}
-              quotations={quotations}
-              onSaveDeal={handleSaveDeal}
-              onDeleteDeal={handleDeleteDeal}
-              onStageChange={handleDealStageChange}
-              onMakeQuotation={handleMakeQuotationFromDeal}
-              onPreviewQuotation={(qt) => setPreviewState({ type: "quotation", doc: qt })}
             />
           )}
 
@@ -837,22 +683,6 @@ export default function App() {
             />
           )}
 
-          {page === "SmartBilling" && (
-            <SmartBillingPage
-              customers={customers}
-              products={products}
-              invoices={invoices}
-              quotations={quotations}
-              settings={settings}
-              onSaveDocument={handleSaveDocument}
-              onPreviewDoc={(doc, type) => setPreviewState({ doc, type })}
-              onSendWhatsApp={(doc, docType) =>
-                setWhatsAppModal({ mode: "single", docType, doc })
-              }
-              onNotify={notify}
-            />
-          )}
-
           {page === "Payments" && (
             <PaymentsPage
               invoices={invoices}
@@ -876,7 +706,6 @@ export default function App() {
               key={settings.companyName + settings.gstin}
               settings={settings}
               onSaveSettings={handleSaveSettings}
-              onLoadDemo={handleLoadDemo}
               onExportBackup={handleExportBackup}
               onResetAll={handleResetAll}
             />
@@ -957,10 +786,8 @@ export default function App() {
         quotations={quotations}
         invoices={invoices}
         payments={payments}
-        pipeline={pipeline}
         lang={lang}
         onNavigate={navigateTo}
-        onOpenSmartHub={openSmartHub}
       />
 
       <div className="toast-stack no-print" aria-live="polite">

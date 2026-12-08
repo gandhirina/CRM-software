@@ -7,11 +7,9 @@ const QUICK_ASKS = [
   "Total billed & pending?",
   "Unpaid or overdue invoices?",
   "Calculate 18% GST on 50000",
-  "Scan invoice QR code?",
-  "Summarize sales pipeline",
 ];
 
-function buildAiAnswer(query, { customers, products, quotations, invoices, payments, pipeline }) {
+function buildAiAnswer(query, { customers, products, quotations, invoices, payments }) {
   const q = query.toLowerCase();
 
   // 1. Live GST Math query (e.g. "calculate 18% gst on 50000" or "gst 12% 25000")
@@ -37,7 +35,7 @@ function buildAiAnswer(query, { customers, products, quotations, invoices, payme
     const total = amount + gstAmt;
     return {
       text: `Automatic GST Breakdown at ${rate}% on ${formatINR(amount)}:\n• Taxable Value: ${formatINR(amount)}\n• CGST (${rate / 2}%) + SGST (${rate / 2}%): ${formatINR(gstAmt / 2)} each\n• IGST (${rate}%): ${formatINR(gstAmt)}\n• Grand Total: ${formatINR(total)}`,
-      action: { label: "Open Auto GST Calculator", page: "SmartBilling" },
+      action: { label: "View Invoices", page: "Invoices" },
     };
   }
 
@@ -81,27 +79,9 @@ function buildAiAnswer(query, { customers, products, quotations, invoices, payme
     };
   }
 
-  // 4. Sales Pipeline
-  if (q.includes("pipeline") || q.includes("deal") || q.includes("lead")) {
-    const openDeals = pipeline.filter((d) => d.stage !== "Won");
-    const openVal = openDeals.reduce((s, d) => s + (Number(d.value) || 0), 0);
-    return {
-      text: `Sales Pipeline Status:\n• Active Deals: ${openDeals.length} (Value: ${formatINR(openVal)})\n• Won Deals: ${pipeline.length - openDeals.length}\nTip: Convert ready deals directly into quotations from the Pipeline board.`,
-      action: { label: "Open Sales Pipeline", page: "Pipeline" },
-    };
-  }
-
-  // 5. Smart Billing / QR help
-  if (q.includes("qr") || q.includes("scan")) {
-    return {
-      text: "You can scan any GST invoice QR code inside Smart Hub → QR Invoice Scan to decode GSTIN, tax splits, and record instant payments.",
-      action: { label: "Open QR Invoice Scan", smartTab: "qr" },
-    };
-  }
-
   return {
-    text: `I’m SmartDesk AI! Ask me anything about your ${customers.length} customers, ${invoices.length} invoices, GST math (e.g. "Calculate 18% GST on 50000"), unpaid balances, WhatsApp bills, or sales pipeline.`,
-    action: { label: "Try Smart Billing", page: "SmartBilling" },
+    text: `I’m SmartDesk AI! Ask me anything about your ${customers.length} customers, ${invoices.length} invoices, GST math (e.g. "Calculate 18% GST on 50000"), unpaid balances, or WhatsApp bills.`,
+    action: { label: "View Invoices", page: "Invoices" },
   };
 }
 
@@ -111,10 +91,8 @@ export default function AIChatWidget({
   quotations,
   invoices,
   payments,
-  pipeline,
   lang = "en",
   onNavigate,
-  onOpenSmartHub,
 }) {
   const t = getTranslations(lang);
   const [open, setOpen] = useState(false);
@@ -124,7 +102,7 @@ export default function AIChatWidget({
     {
       id: "init-1",
       role: "ai",
-      text: "Hi! I’m SmartDesk AI Copilot. Ask me anything about your invoices, GST calculations, WhatsApp billing, or sales pipeline.",
+      text: "Hi! I’m SmartDesk AI Copilot. Ask me anything about your invoices, delivery challans, GST calculations, or WhatsApp billing.",
     },
   ]);
 
@@ -151,7 +129,6 @@ export default function AIChatWidget({
         quotations,
         invoices,
         payments,
-        pipeline,
       });
       setMessages((prev) => [
         ...prev,
@@ -200,9 +177,7 @@ export default function AIChatWidget({
                       className="btn btn-secondary"
                       style={{ marginTop: 8, padding: "5px 10px", fontSize: 11.5 }}
                       onClick={() => {
-                        if (m.action.smartTab) {
-                          onOpenSmartHub(m.action.smartTab);
-                        } else if (m.action.page) {
+                        if (m.action.page) {
                           onNavigate(m.action.page);
                         }
                         setOpen(false);

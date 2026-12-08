@@ -25,13 +25,6 @@ import {
   todayISO,
 } from "../utils/format";
 
-const SMART_PROMPTS = [
-  "Bill Mehta Retail for 2 CRM Cloud Enterprise License and 1 Thermal Receipt Printer with 10% discount due in 30 days",
-  "Quote Verve Logistics for 1 Custom ERP & API Integration and 2 Staff Onboarding Workshop net 15 days",
-  "Bill Kaveri Agro for 3 Thermal Receipt Printer with 5% discount due in 7 days",
-  "Bill Horizon Design for 1 CRM Cloud Enterprise License due in 15 days",
-];
-
 export default function SmartBillingPage({
   customers = [],
   products = [],
@@ -43,11 +36,11 @@ export default function SmartBillingPage({
   onSendWhatsApp,
   onNotify,
 }) {
-  const [prompt, setPrompt] = useState(SMART_PROMPTS[0]);
+  const [prompt, setPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
 
   const [draft, setDraft] = useState(() =>
-    parseNaturalLanguageInvoice(SMART_PROMPTS[0], {
+    parseNaturalLanguageInvoice("", {
       customers,
       products,
       segments: DEFAULT_SEGMENTS,
@@ -331,7 +324,7 @@ export default function SmartBillingPage({
           <input
             className="form-control"
             style={{ flex: 1, minWidth: 260 }}
-            placeholder='e.g. "Bill Mehta Retail for 2 CRM licenses with 10% discount due in 30 days"'
+            placeholder='e.g. "Bill Customer Name for 2 items with 10% discount due in 15 days"'
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
           />
@@ -340,19 +333,6 @@ export default function SmartBillingPage({
             {isGenerating ? "Generating..." : "Generate Smart Bill"}
           </button>
         </form>
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {SMART_PROMPTS.map((sample, idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`filter-pill ${prompt === sample ? "active" : ""}`}
-              onClick={() => runSmartGenerate(sample)}
-            >
-              Sample {idx + 1}: {sample.split(" for ")[0]}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Automatic Live GST Calculator */}
